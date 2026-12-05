@@ -203,11 +203,19 @@ pub struct Movement {
     /// the movement keys walk by themselves, and Walk held gives them the
     /// full lean, so it runs.
     pub walk_by_default: bool,
+    /// a movement direction tapped twice in a Land Battle dashes and
+    /// sprints while held; one press eases the keys to the full lean
+    /// instead of dashing at once.
+    pub sprint_on_double_tap: bool,
 }
 
 impl Default for Movement {
     fn default() -> Self {
-        Movement { walk_lean: 0.5, walk_by_default: false }
+        Movement {
+            walk_lean: 0.5,
+            walk_by_default: false,
+            sprint_on_double_tap: true,
+        }
     }
 }
 
@@ -309,6 +317,7 @@ mod tests {
         settings.pc.presentation.hud_scale = 0.9;
         settings.pc.movement.walk_lean = 0.7;
         settings.pc.movement.walk_by_default = true;
+        settings.pc.movement.sprint_on_double_tap = false;
         settings
     }
 
@@ -403,18 +412,22 @@ mod tests {
     }
 
     /// Walk's lean is kept, comes as half from a file without it, and stays
-    /// short of a dash and past the dead zone whatever a file says.
+    /// short of a dash and past the dead zone whatever a file says. The
+    /// double tap comes on from a file without it and is kept.
     #[test]
     fn walk_speed_is_kept_and_bounded() {
         let settings = Settings::parse("volume = 0.4\n").unwrap();
         assert_eq!(settings.pc.movement.walk_lean(), 0.5);
         assert!(!settings.pc.movement.walk_by_default);
+        assert!(settings.pc.movement.sprint_on_double_tap);
         let mut changed = settings.clone();
         changed.pc.movement.walk_lean = 0.65;
         changed.pc.movement.walk_by_default = true;
+        changed.pc.movement.sprint_on_double_tap = false;
         let back = Settings::parse(&toml::to_string_pretty(&changed).unwrap()).unwrap();
         assert_eq!(back.pc.movement.walk_lean(), 0.65);
         assert!(back.pc.movement.walk_by_default);
+        assert!(!back.pc.movement.sprint_on_double_tap);
         for (saved, given) in [(1.0, 0.8), (0.0, 0.3)] {
             assert_eq!(Movement { walk_lean: saved, ..Movement::default() }.walk_lean(), given);
         }

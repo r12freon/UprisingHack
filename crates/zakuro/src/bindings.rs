@@ -193,6 +193,18 @@ impl Action {
         self == Action::IdolViewOrbit
     }
 
+    /// the direction the action moves Pit, up, down, left or right, as a
+    /// direction 0 to 3, none for any other action.
+    pub fn direction(self) -> Option<usize> {
+        match self {
+            Action::MoveUp => Some(0),
+            Action::MoveDown => Some(1),
+            Action::MoveLeft => Some(2),
+            Action::MoveRight => Some(3),
+            _ => None,
+        }
+    }
+
     /// a Tap Action: one that does all its work as its input goes down, so
     /// a Wheel Notch can tap it. All of them act in a battle.
     pub fn tap(self) -> bool {
@@ -732,13 +744,17 @@ impl Inputs {
         self.held.retain(|&(held, _)| !gone(held));
     }
 
+    /// whether an input for the action is held, pressed in context.
+    pub fn holds(&self, bindings: &ActionBindings, action: Action, context: Context) -> bool {
+        action.active(context)
+            && self.held.iter().any(|&(source, pressed_in)| {
+                pressed_in == context
+                    && bindings.sources(source.device(), action).contains(&source)
+            })
+    }
+
     pub fn held(&self, bindings: &ActionBindings, context: Context) -> Held {
-        let on = |action: Action| {
-            action.active(context)
-                && self.held.iter().any(|&(source, pressed_in)| {
-                    pressed_in == context && bindings.sources(source.device(), action).contains(&source)
-                })
-        };
+        let on = |action: Action| self.holds(bindings, action, context);
         let axis = |plus: Action, minus: Action| on(plus) as i8 as f32 - on(minus) as i8 as f32;
         let mut buttons = PadState::default();
         for action in Action::ALL {
@@ -911,6 +927,26 @@ mod tests {
         let mut inputs = Inputs::default();
         inputs.press(&bindings, key(KeyCode::KeyS), Context::Screens);
         assert_eq!(inputs.held(&bindings, Context::Screens).circle, [0.0, -1.0]);
+    }
+
+    /// the four movement actions name their direction, and an input held
+    /// for one is found by it.
+    #[test]
+    fn movement_actions_name_their_direction() {
+        assert_eq!(Action::MoveUp.direction(), Some(0));
+        assert_eq!(Action::MoveDown.direction(), Some(1));
+        assert_eq!(Action::MoveLeft.direction(), Some(2));
+        assert_eq!(Action::MoveRight.direction(), Some(3));
+        assert_eq!(Action::Walk.direction(), None);
+        assert_eq!(Action::Attack.direction(), None);
+        let bindings = ActionBindings::default();
+        let mut inputs = Inputs::default();
+        let key = key(KeyCode::KeyW);
+        inputs.press(&bindings, key, Context::Gameplay);
+        assert!(inputs.holds(&bindings, Action::MoveUp, Context::Gameplay));
+        assert!(!inputs.holds(&bindings, Action::MoveUp, Context::Screens));
+        inputs.release(key);
+        assert!(!inputs.holds(&bindings, Action::MoveUp, Context::Gameplay));
     }
 
     /// Walk is held in a battle only, and shortens a lean to its length,

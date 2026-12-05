@@ -158,6 +158,10 @@ _Avoid_: Ground aiming, relative mouse, ground turn
 A held keyboard Action Binding that leans the Circle Pad only part way while the movement keys are down, so Pit walks in a battle instead of dashing and sprinting. Controllers have none; the stick leans as far as it is pushed. With Walk by default on, the keys walk by themselves and holding the same binding runs; its Row reads Run (hold).
 _Avoid_: Sneak, slow mode, sprint toggle
 
+**Sprint on Double Tap**:
+A PC Preference, on by default, under which a movement direction tapped twice within 15 frames (a quarter second at 60 FPS) in a Land Battle leans the Circle Pad all the way from rest, so Pit dashes and then sprints while it stays held; one press eases into a run first.
+_Avoid_: Minecraft sprint, run key
+
 **Wheel Notch**:
 One step of the mouse wheel up or down, which an Action Binding takes as one tap of its action. Notches bind only in battle; in a Screen the wheel scrolls Lists.
 _Avoid_: Scroll tick, wheel press

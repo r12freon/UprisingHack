@@ -3594,7 +3594,9 @@ impl App {
         // Kid Icarus: Uprising draws a view as wide as the top screen shows
         // and its inputs act in the context it is in, a battle or a Screen
         use zakuro_core::aim_mouse::{Screen as GameScreen, current_scripted_screen};
-        let battle = game.system.aim_mouse.as_ref().is_some_and(|mouse| mouse.in_battle(game.system.frames));
+        let battle = game.system.aim_mouse.as_ref().is_some_and(|mouse| {
+            mouse.in_battle(game.system.frames) || mouse.aim_running(game.system.frames)
+        });
         let context = if battle {
             bindings::Context::Gameplay
         } else if game.system.aim_mouse.is_some() && current_scripted_screen(&mut game.system) == Some(GameScreen::ChapterSelect) {
@@ -3605,13 +3607,19 @@ impl App {
         if let Some(aim_mouse) = &mut game.system.aim_mouse {
             aim_mouse.widen = top_width / 400.0;
             self.keyboard.set_context(context);
+            self.keyboard.set_ground(aim_mouse.local_ground);
             let started = self.keyboard.step_notches();
             do_actions(aim_mouse, game.system.frames, started);
             let movement = &self.settings.pc.movement;
-            self.keyboard.set_walk(movement.walk_lean(), movement.walk_by_default);
+            self.keyboard
+                .set_walk(movement.walk_lean(), movement.walk_by_default);
+            self.keyboard.set_sprint_on_double_tap(
+                movement.sprint_on_double_tap,
+            );
         }
         let aim = &self.settings.pc.aim;
-        let sticks = match self.keyboard.acting() {
+        let acting = self.keyboard.acting();
+        let sticks = match acting {
             true => gamepad::Sticks {
                 dead_zone: aim.dead_zone,
                 right_scale: 1.0,
@@ -3621,7 +3629,7 @@ impl App {
         };
         // Stick Aim and Gyro Aim are set again every frame, nothing when
         // they are not aiming
-        let analog_battle = battle && self.keyboard.acting() && !self.menus.any_open();
+        let analog_battle = battle && acting && !self.menus.any_open();
         if let Some(mouse) = game.system.aim_mouse.as_mut() {
             mouse.analog = zakuro_core::aim_mouse::AnalogAim::default();
         }
@@ -3630,7 +3638,8 @@ impl App {
             // with --focus-pad, a window in front of the game keeps the controller
             None if self.options.focus_pad && !self.focused => self.keyboard.state(),
             None => {
-                let mut input = self.gamepads.apply(self.keyboard.state(), sticks, self.keyboard.acting());
+                let state = self.keyboard.state();
+                let mut input = self.gamepads.apply(state, sticks, acting);
                 let turning = self.gyro.turning(aim, battle, self.keyboard.gyro_held());
                 match game.system.aim_mouse.as_mut() {
                     // in Kid Icarus's battles the aiming stick (and the Aim

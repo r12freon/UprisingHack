@@ -2098,6 +2098,8 @@ impl Menus {
                 .on_hover_text("How far the movement keys push the stick while walking. Higher is faster; Pit never dashes while walking.");
                 ui.checkbox(&mut settings.pc.movement.walk_by_default, "Walk by default")
                     .on_hover_text("The movement keys walk by themselves, and holding Run makes Pit run, dash and sprint.");
+                ui.checkbox(&mut settings.pc.movement.sprint_on_double_tap, "Sprint on double tap")
+                    .on_hover_text("In a Land Battle, double-tapping a movement direction dashes and sprints while it stays held; one press eases into a run first. Off, every press dashes at once.");
             }
             (Device::KeyboardMouse, Section::Aim) => {
                 ui.add(egui::Slider::new(&mut aim.air_mouse_sensitivity, 0.1..=3.0).text("Air Battle mouse sensitivity"));

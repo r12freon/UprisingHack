@@ -179,6 +179,15 @@
       ]
     },
     {
+      "id": "sprint_on_double_tap", "label": "Sprint on double tap", "group": "Controls",
+      "help": "In a Land Battle, double-tapping a movement direction dashes and sprints while it stays held; one press eases into a run first.",
+      "defaults": {"pc.movement/sprint_on_double_tap": "true"},
+      "choices": [
+        {"label": "Off", "set": {"pc.movement/sprint_on_double_tap": "false"}},
+        {"label": "On", "set": {"pc.movement/sprint_on_double_tap": "true"}}
+      ]
+    },
+    {
       "id": "gyro", "label": "Gyro aim", "group": "Controls",
       "help": "Aim by turning a controller that has a gyro.",
       "defaults": {"pc.aim/gyro": "\"off\""},

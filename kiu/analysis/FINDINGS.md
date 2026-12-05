@@ -180,6 +180,11 @@ the dead zone and stays short of a dash).
 `trace/` states are Zakuro 0.2.30 and do not load in 0.2.32; these runs
 used a probe built against the 0.2.30 tree.
 
+The port's double-tap gesture (`input.rs`): one press leans 0.6 on each
+axis for five frames, then the full lean, which measured as a run and
+not a dash held on a Land Battle state; a second press within 15 frames
+leans all the way from rest, the dash and sprint.
+
 ## Still to find
 
 - the lens virtual that fills the projection (camera+4, vtable+8)

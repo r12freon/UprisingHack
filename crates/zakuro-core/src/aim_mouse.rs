@@ -1702,6 +1702,9 @@ pub struct AimMouse {
     pub captured: bool,
     /// Local ownership before the game's camera-disable override.
     local_aim: Option<u32>,
+    /// whether the local aim controller is the ground one, the last
+    /// AIM_VTABLES entry: a Land Battle rather than an Air Battle.
+    pub local_ground: bool,
     /// how big the top screen's HUD and reticle are drawn, 1 as the game
     /// draws them.
     pub hud_scale: f32,
@@ -1744,6 +1747,9 @@ pub struct AimMouse {
     /// the frame the top screen's battle UI was last drawn in, which it is
     /// in every frame of a battle and in no menu's.
     battle_drawn: Option<u64>,
+    /// the frame a player's aim controller last updated in, which it does
+    /// in every frame of a battle, its top HUD drawn or not.
+    aim_seen: Option<u64>,
     /// whether the Fiend's Cauldron's bottom screen is drawn on the top
     /// screen too, where its seated placements put each part.
     pub cauldron_on_top: bool,
@@ -1890,6 +1896,7 @@ impl Default for AimMouse {
             sensitivity: [1.0; 2],
             captured: false,
             local_aim: None,
+            local_ground: false,
             hud_scale: 1.0,
             narration_on_top: false,
             portrait_scale: 0.0,
@@ -1906,6 +1913,7 @@ impl Default for AimMouse {
             pause_drawn: [None; PAUSE_PARTS],
             pause_first_page: true,
             battle_drawn: None,
+            aim_seen: None,
             cauldron_on_top: false,
             cauldron_backdrop: None,
             touched_part: None,
@@ -2447,6 +2455,13 @@ impl AimMouse {
         self.battle_drawn.is_some_and(|drawn| frame <= drawn + 3) && !self.pause_menu_shown(frame) && !self.quit_shown(frame)
     }
 
+    /// whether a player's aim controller is updating, as it does in every
+    /// frame of a battle: the Practice Range plays as one but draws no top
+    /// screen battle UI, so battle_drawn never says so there.
+    pub fn aim_running(&self, frame: u64) -> bool {
+        self.aim_seen.is_some_and(|seen| frame <= seen + 3) && !self.pause_menu_shown(frame) && !self.quit_shown(frame)
+    }
+
     /// whether the controls video before Chapter 1 is playing, with its
     /// Quit, which Start or a touch of it ends; frame as for in_battle.
     /// Nothing in it is played, so it is no battle: the mouse is let go to
@@ -2683,8 +2698,16 @@ pub(crate) fn apply(system: &mut System, pc: u32) {
             }
         }
         AIM_OWNERSHIP => {
+            let aim = system.cpu.regs[4];
+            let local = system.cpu.regs[0] == 0;
+            let vtable = read_code(system, aim);
+            let player = vtable == AIM_VTABLES[1] || vtable == AIM_VTABLES[2];
             if let Some(mouse) = &mut system.aim_mouse {
-                mouse.local_aim = (system.cpu.regs[0] == 0).then_some(system.cpu.regs[4]);
+                mouse.local_aim = local.then_some(aim);
+                mouse.local_ground = local && vtable == AIM_VTABLES[2];
+                if player {
+                    mouse.aim_seen = Some(system.frames);
+                }
             }
         }
         PITCH_LIMITS => widen_pitch(system),
@@ -6401,6 +6424,19 @@ mod tests {
         assert!(!aim_mouse.in_battle(14));
         aim_mouse.transform.mark_drawn(10, 0);
         assert!(!aim_mouse.in_battle(11));
+    }
+
+    /// a player's aim controller updating says a battle too, where no top
+    /// battle UI is drawn, as in the Practice Range; a pause still says no.
+    #[test]
+    fn aim_running_is_a_battle_without_its_ui_drawn() {
+        let mut aim_mouse = AimMouse::default();
+        assert!(!aim_mouse.aim_running(10));
+        aim_mouse.aim_seen = Some(10);
+        assert!(aim_mouse.aim_running(13));
+        assert!(!aim_mouse.aim_running(14));
+        aim_mouse.transform.mark_drawn(10, 0);
+        assert!(!aim_mouse.aim_running(11));
     }
 
     /// the controls video draws the battle's UI but is no battle, and a
