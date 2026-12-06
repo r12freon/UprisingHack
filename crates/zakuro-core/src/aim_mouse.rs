@@ -1157,7 +1157,11 @@ const PITCH_LIMITS: u32 = 0x0074651C;
 /// the dodge request it keeps at +0x28 (0x004E36AC, `ldrb r0, [r5, #0x28]`):
 /// r0 is the request, 0 for none and 1 or 2 for the two parameter blocks
 /// the game dodges with. setting it here dodges, as a quick reversal of the
-/// Circle Pad does.
+/// Circle Pad does. the branch turns the velocity at +72 into the direction
+/// and divides by its length (0x004E3730), so a player at rest has none,
+/// and the floating point division by zero leaves NaN in the motion the
+/// game follows, which it draws stuck at a corner: the request is only
+/// put in when there is a direction to dodge along.
 const AIR_DODGE_REQUEST: u32 = 0x004E36B0;
 
 /// how much further the camera may look up and down while the mouse aims
@@ -1716,6 +1720,9 @@ pub struct AimMouse {
     /// the frame a double tap asked the air flight update to dodge, until
     /// that update reads it.
     air_dodge: Option<u64>,
+    /// the player and the velocity the flight update last saw it fly
+    /// with, for a forced dodge that finds the player at rest.
+    air_velocity: Option<(u32, [f32; 3])>,
     /// how big the top screen's HUD and reticle are drawn, 1 as the game
     /// draws them.
     pub hud_scale: f32,
@@ -1909,6 +1916,7 @@ impl Default for AimMouse {
             local_aim: None,
             local_ground: false,
             air_dodge: None,
+            air_velocity: None,
             hud_scale: 1.0,
             narration_on_top: false,
             portrait_scale: 0.0,
@@ -3033,15 +3041,55 @@ fn mouse_on_ground(system: &mut System, aim: u32) -> bool {
 
 /// puts the double tap's air dodge request where the flight update tests
 /// it, for the one update after the tap; a stale request is dropped.
+///
+/// the branch that follows the test builds the dodge direction from the
+/// velocity at +72 and divides by its length, so a player at rest leaves it
+/// dividing by zero and the NaN it stores never leaves a corner. a player
+/// at rest is given back the direction they last flew, which is the way a
+/// double tap on a movement key asks to dodge; a tap with no direction to
+/// dodge along is dropped instead.
 fn take_air_dodge(system: &mut System) {
     let frame = system.frames;
-    if let Some(mouse) = &mut system.aim_mouse {
-        if let Some(at) = mouse.air_dodge.take() {
-            if frame <= at + 2 {
-                system.cpu.regs[0] = 1;
-            }
+    let request = system.cpu.regs[0] & 0xFF;
+    let player = system.cpu.regs[4];
+    let mut velocity = [0f32; 3];
+    for (i, offset) in [72u32, 76, 80].into_iter().enumerate() {
+        velocity[i] = f32::from_bits(read_word(system, player + offset));
+    }
+    let length = length_of(velocity);
+    let flying = length.is_finite() && length > 0.0;
+    let Some(mouse) = &mut system.aim_mouse else { return };
+    if flying {
+        mouse.air_velocity = Some((player, velocity));
+    }
+    // the game's own detector asked for this one: a tap adds nothing.
+    if request != 0 {
+        mouse.air_dodge = None;
+        return;
+    }
+    let Some(at) = mouse.air_dodge.take() else { return };
+    if frame > at + 2 {
+        return;
+    }
+    let remembered = match mouse.air_velocity {
+        Some((seen, velocity)) if seen == player => Some(velocity),
+        _ => None,
+    };
+    if !flying {
+        let Some(velocity) = remembered else { return };
+        // the branch only takes the direction of the velocity: a unit one
+        // says which way, and the speed the game scales it by is its own.
+        let length = length_of(velocity);
+        for (i, offset) in [72u32, 76, 80].into_iter().enumerate() {
+            system.memory.write_bytes(player + offset, &(velocity[i] / length).to_le_bytes());
         }
     }
+    system.cpu.regs[0] = 1;
+}
+
+/// the length of a velocity the flight update gave a player.
+fn length_of(velocity: [f32; 3]) -> f32 {
+    (velocity[0] * velocity[0] + velocity[1] * velocity[1] + velocity[2] * velocity[2]).sqrt()
 }
 
 /// on the ground, shrinks the box to its middle point, so that any movement
@@ -6465,6 +6513,11 @@ mod tests {
     fn the_air_dodge_request_is_taken_by_the_flight_update_once() {
         let mut system = armory_test_system();
         system.aim_mouse = Some(AimMouse::default());
+        let player = 0x1400_0000;
+        system.cpu.regs[4] = player;
+        for (offset, value) in [(72, 145f32), (76, 0.0), (80, 0.0)] {
+            system.memory.write_bytes(player + offset, &value.to_le_bytes());
+        }
         system.frames = 10;
         system.aim_mouse.as_mut().unwrap().request_air_dodge(10);
         system.cpu.regs[0] = 0;
@@ -6478,6 +6531,48 @@ mod tests {
         system.cpu.regs[0] = 0;
         apply(&mut system, AIR_DODGE_REQUEST);
         assert_eq!(system.cpu.regs[0], 0, "a stale request is dropped");
+    }
+
+    /// the flight update divides by the player's velocity to dodge, so a
+    /// tap that arrives with the player at rest puts back the direction
+    /// they last flew; with none to put back the request is dropped rather
+    /// than force the divide.
+    #[test]
+    fn a_player_at_rest_dodges_along_the_way_it_last_flew() {
+        let mut system = armory_test_system();
+        system.aim_mouse = Some(AimMouse::default());
+        let player = 0x1400_0000;
+        system.cpu.regs[4] = player;
+        // the flight update sees the player flying right...
+        system.frames = 10;
+        system.cpu.regs[0] = 0;
+        for (offset, value) in [(72, 145f32), (76, 0.0), (80, 0.0)] {
+            system.memory.write_bytes(player + offset, &value.to_le_bytes());
+        }
+        apply(&mut system, AIR_DODGE_REQUEST);
+        // ...then at rest, with the tap's request due.
+        for offset in [72u32, 76, 80] {
+            system.memory.write_bytes(player + offset, &0f32.to_le_bytes());
+        }
+        system.aim_mouse.as_mut().unwrap().request_air_dodge(10);
+        system.cpu.regs[0] = 0;
+        apply(&mut system, AIR_DODGE_REQUEST);
+        assert_eq!(system.cpu.regs[0], 1, "the dodge goes in");
+        for (offset, value) in [(72, 1f32), (76, 0.0), (80, 0.0)] {
+            assert_eq!(f32::from_bits(read_word(&mut system, player + offset)), value, "{offset}");
+        }
+    }
+
+    #[test]
+    fn a_dodge_with_no_direction_at_all_is_dropped() {
+        let mut system = armory_test_system();
+        system.aim_mouse = Some(AimMouse::default());
+        system.cpu.regs[4] = 0x1400_0000;
+        system.frames = 10;
+        system.aim_mouse.as_mut().unwrap().request_air_dodge(10);
+        system.cpu.regs[0] = 0;
+        apply(&mut system, AIR_DODGE_REQUEST);
+        assert_eq!(system.cpu.regs[0], 0, "no divide by zero");
     }
 
     /// a player's aim controller updating says a battle too, where no top

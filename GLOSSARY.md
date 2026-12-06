@@ -163,7 +163,7 @@ A PC Preference, on by default, under which a movement direction tapped twice wi
 _Avoid_: Minecraft sprint, run key
 
 **Dodge**:
-Pit's dash the way the movement input points: a flick of the Circle Pad in a Land Battle, a quick reversal of it in an Air Battle. Timed against an attack, the dash dodges it. The port's Air Battle double tap asks the game's flight update for one.
+Pit's dash the way the movement input points: a flick of the Circle Pad in a Land Battle, a quick reversal of it in an Air Battle. Timed against an attack, the dash dodges it. The port's Air Battle double tap asks the game's flight update for one, along the way the player last flew.
 _Avoid_: Dash button, Roll, Flick
 
 **Wheel Notch**:

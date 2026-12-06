@@ -190,11 +190,21 @@ tap also asks the flight update (0x004E31B8) to dodge: the update loads
 its request from +0x28 at 0x004E36AC and tests it at 0x004E36B0, where
 the port puts 1 in r0 for the one update after the tap
 (`AIR_DODGE_REQUEST`). 1 and 2 pick the parameter blocks at +0x88 and
-+0xA4; the trial sends 1, and the direction is the Circle Pad's, which
-the double tap has just leaned all the way. The request goes in past
-the detector at 0x004E3AE4, so its fire-held, cooldown (`[r5+0x80]`)
-and 120° reversal checks don't run. The hook interprets the whole
-flight update, as stops only run in interpreted code.
++0xA4; the trial sends 1. The request goes in past the detector at
+0x004E3AE4, so its fire-held, cooldown (`[r5+0x80]`) and 120° reversal
+checks don't run. The hook interprets the whole flight update, as stops
+only run in interpreted code.
+
+The dodge branch (0x004E36B8 to 0x004E3758) takes the direction of the
+player's flight velocity at +72..+80, normalizes it (s16 is 1.0), scales
+it by [param+724] (145 as Chapter 1 opens) and stores it at +60..+68. A
+player at rest has a zero velocity there, and the division by its length
+leaves NaN in the dodge vector, which the game draws with Pit stuck at
+the top right corner. The port remembers the last non-zero velocity each
+flight update gives the player, and when a tap arrives with the player
+at rest it puts a unit vector of that direction at +72..+80 before the
+request; with none remembered the tap is dropped, and a request the
+game's own detector raised is left alone.
 
 ## Still to find
 
