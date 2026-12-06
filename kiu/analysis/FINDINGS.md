@@ -183,12 +183,17 @@ used a probe built against the 0.2.30 tree.
 The port's double-tap gesture (`input.rs`): one press leans 0.6 on each
 axis for five frames, then the full lean, which measured as a run and
 not a dash held on a Land Battle state; a second press within 15 frames
-leans all the way from rest, the dash and sprint.
+leans all the way from rest, the dash and sprint. The same warm-up and
+double tap run in Air Battles from 5 December; the air has no dash, so
+there the full lean is only the lean at once.
 
 ## Still to find
 
 - the lens virtual that fills the projection (camera+4, vtable+8)
 - where the game camera's aspect (+0x40) is set
+- whether the warm-up's first five frames change how the game's air
+  dodge reads a quick reversal (Dash and Dodge, branch
+  `claude/project-thread-ntay3r`)
 - touch → reticle / camera handler
 - HUD 2D projection
 

@@ -1702,9 +1702,6 @@ pub struct AimMouse {
     pub captured: bool,
     /// Local ownership before the game's camera-disable override.
     local_aim: Option<u32>,
-    /// whether the local aim controller is the ground one, the last
-    /// AIM_VTABLES entry: a Land Battle rather than an Air Battle.
-    pub local_ground: bool,
     /// how big the top screen's HUD and reticle are drawn, 1 as the game
     /// draws them.
     pub hud_scale: f32,
@@ -1896,7 +1893,6 @@ impl Default for AimMouse {
             sensitivity: [1.0; 2],
             captured: false,
             local_aim: None,
-            local_ground: false,
             hud_scale: 1.0,
             narration_on_top: false,
             portrait_scale: 0.0,
@@ -2704,7 +2700,6 @@ pub(crate) fn apply(system: &mut System, pc: u32) {
             let player = vtable == AIM_VTABLES[1] || vtable == AIM_VTABLES[2];
             if let Some(mouse) = &mut system.aim_mouse {
                 mouse.local_aim = local.then_some(aim);
-                mouse.local_ground = local && vtable == AIM_VTABLES[2];
                 if player {
                     mouse.aim_seen = Some(system.frames);
                 }

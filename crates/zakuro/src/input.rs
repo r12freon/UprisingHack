@@ -31,14 +31,14 @@ pub struct Keyboard {
     walk_lean: f32,
     /// the movement keys walk unless Walk is held, which then runs.
     walk_by_default: bool,
-    /// a direction tapped twice in a Land Battle sprints while held, and
-    /// the movement keys ease into a run first.
+    /// a direction tapped twice leans all the way at once, sprinting while
+    /// held on the ground; the movement keys ease into the full lean
+    /// first.
     sprint_on_double_tap: bool,
-    /// whether the battle is on the ground, where a double tap sprints.
-    ground: bool,
     /// frames the movement keys have held a direction, for the warm-up.
     moving_frames: u32,
-    /// a double tap started a sprint, until the movement keys are let go.
+    /// a double tap started the full lean, until the movement keys are let
+    /// go.
     sprinting: bool,
     /// the frame each direction was last let go of, to spot a double tap.
     released: [Option<u32>; 4],
@@ -58,10 +58,11 @@ const TAP_GAP: u8 = 2;
 /// the notches that wait at most, so a spun wheel taps a few times, not
 /// for seconds after.
 const NOTCHES_WAITING: usize = 4;
-/// the frames a movement key leans part way before it runs. A key's first
-/// frame at the full lean is a dash; 0.6 on each axis is under the 0.88 a
-/// dash takes, diagonals included (0.85 long). Measured on the ground: 0.6
-/// for five frames and full from the sixth runs without dashing.
+/// the frames a movement key leans part way before it leans all the way.
+/// A key's first frame at the full lean is a ground dash; 0.6 on each
+/// axis is under the 0.88 a dash takes, diagonals included (0.85 long).
+/// Measured on the ground: 0.6 for five frames and full from the sixth
+/// runs without dashing.
 const RUN_WARMUP: u32 = 5;
 const WARMUP_LEAN: f32 = 0.6;
 /// how recently a direction was let go for its next press to count as a
@@ -109,19 +110,12 @@ impl Keyboard {
         self.walk_by_default = by_default;
     }
 
-    /// whether a movement direction tapped twice runs and sprints while
-    /// held, the keys easing into a run first.
+    /// whether a movement direction tapped twice leans all the way at
+    /// once, dashing and sprinting while held on the ground; the keys ease
+    /// into the full lean first.
     pub fn set_sprint_on_double_tap(&mut self, on: bool) {
         if self.sprint_on_double_tap != on {
             self.sprint_on_double_tap = on;
-            self.forget_sprints();
-        }
-    }
-
-    /// whether the battle is on the ground, where a double tap sprints.
-    pub fn set_ground(&mut self, ground: bool) {
-        if self.ground != ground {
-            self.ground = ground;
             self.forget_sprints();
         }
     }
@@ -212,8 +206,9 @@ impl Keyboard {
             return Vec::new();
         }
         // a direction let go of and pressed again quickly is a double
-        // tap: on the ground it sprints, leaning all the way from rest,
-        // which the game takes as a dash and then a sprint.
+        // tap: it leans all the way from rest, which the game takes as a
+        // dash and then a sprint on the ground, and as a full lean in the
+        // air, where the easing would otherwise hold the press back.
         if self.context == Context::Gameplay {
             let mut tapped = None;
             for (direction, bound) in directions.into_iter().enumerate() {
@@ -227,10 +222,7 @@ impl Keyboard {
                     self.released[direction] = None;
                 }
             }
-            if tapped.is_some()
-                && self.ground
-                && self.sprint_on_double_tap
-            {
+            if tapped.is_some() && self.sprint_on_double_tap {
                 self.sprinting = true;
             }
         }
@@ -316,8 +308,9 @@ impl Keyboard {
             state.buttons = held.buttons;
             let moving = held.circle != [0.0, 0.0];
             let gameplay = self.context == Context::Gameplay;
-            // only a Land Battle eases the keys into a run and a sprint.
-            let easing = gameplay && self.ground && self.sprint_on_double_tap;
+            // a battle eases the keys into the full lean: the ground's
+            // dash threshold needs it, and the air gets the same start.
+            let easing = gameplay && self.sprint_on_double_tap;
             if !easing || !moving {
                 self.sprinting = false;
                 self.moving_frames = 0;
@@ -569,13 +562,12 @@ mod tests {
         assert_eq!(keyboard.state().circle_x, 0.0);
     }
 
-    /// a keyboard on the ground in a Land Battle, with the sprint setting
-    /// on and the movement keys running.
-    fn land_battle() -> Keyboard {
+    /// a keyboard in a battle, with the sprint setting on and the movement
+    /// keys running.
+    fn battle() -> Keyboard {
         let mut keyboard = Keyboard::new(Keys::default());
         keyboard.set_bindings(Some(ActionBindings::default()));
         keyboard.set_context(Context::Gameplay);
-        keyboard.set_ground(true);
         keyboard.set_sprint_on_double_tap(true);
         keyboard.set_walk(0.5, false);
         keyboard
@@ -589,7 +581,7 @@ mod tests {
     /// the full lean from rest as a dash, which one press must not ask for.
     #[test]
     fn the_movement_keys_warm_up_into_a_run() {
-        let mut keyboard = land_battle();
+        let mut keyboard = battle();
         press(&mut keyboard, KeyCode::KeyW, true);
         for frame in 1..=RUN_WARMUP {
             assert_eq!(keyboard.state().circle_y, WARMUP_LEAN, "frame {frame}");
@@ -597,16 +589,28 @@ mod tests {
         assert_eq!(keyboard.state().circle_y, 1.0);
     }
 
-    /// out of a Land Battle the keys lean all the way at once, and a double
-    /// tap adds nothing to it.
+    /// in the air one press warms up just as it does on the ground: the
+    /// air has no dash to keep it under, but the keys start the same.
     #[test]
-    fn in_the_air_the_keys_lean_at_once() {
-        let mut keyboard = land_battle();
-        keyboard.set_ground(false);
+    fn the_air_warms_up_into_a_run() {
+        let mut keyboard = battle();
         press(&mut keyboard, KeyCode::KeyW, true);
+        for frame in 1..=RUN_WARMUP {
+            assert_eq!(keyboard.state().circle_y, WARMUP_LEAN, "frame {frame}");
+        }
         assert_eq!(keyboard.state().circle_y, 1.0);
+    }
+
+    /// in the air too a double tap leans all the way from rest at once,
+    /// rather than waiting out the warm-up.
+    #[test]
+    fn the_air_double_tap_leans_at_once() {
+        let mut keyboard = battle();
+        press(&mut keyboard, KeyCode::KeyW, true);
+        assert_eq!(keyboard.state().circle_y, WARMUP_LEAN);
         press(&mut keyboard, KeyCode::KeyW, false);
         press(&mut keyboard, KeyCode::KeyW, true);
+        assert_eq!(keyboard.state().circle_y, 1.0);
         assert_eq!(keyboard.state().circle_y, 1.0);
     }
 
@@ -614,7 +618,7 @@ mod tests {
     /// from rest at once, which the game takes as a dash and then a sprint.
     #[test]
     fn a_double_tap_sprints_at_once() {
-        let mut keyboard = land_battle();
+        let mut keyboard = battle();
         press(&mut keyboard, KeyCode::KeyW, true);
         assert_eq!(keyboard.state().circle_y, WARMUP_LEAN);
         press(&mut keyboard, KeyCode::KeyW, false);
@@ -628,7 +632,7 @@ mod tests {
     /// like the first.
     #[test]
     fn a_slow_second_press_only_warms_up() {
-        let mut keyboard = land_battle();
+        let mut keyboard = battle();
         press(&mut keyboard, KeyCode::KeyW, true);
         keyboard.state();
         press(&mut keyboard, KeyCode::KeyW, false);
@@ -643,7 +647,7 @@ mod tests {
     /// another direction is no double tap.
     #[test]
     fn a_tap_of_another_direction_does_not_sprint() {
-        let mut keyboard = land_battle();
+        let mut keyboard = battle();
         press(&mut keyboard, KeyCode::KeyW, true);
         keyboard.state();
         press(&mut keyboard, KeyCode::KeyW, false);
@@ -654,7 +658,7 @@ mod tests {
     /// Walk held asks for a walk, and a double tap does not overrule it.
     #[test]
     fn walk_keeps_a_double_tap_to_a_walk() {
-        let mut keyboard = land_battle();
+        let mut keyboard = battle();
         press(&mut keyboard, KeyCode::ShiftLeft, true);
         press(&mut keyboard, KeyCode::KeyW, true);
         assert_eq!(keyboard.state().circle_y, 0.5);
@@ -666,7 +670,7 @@ mod tests {
     /// walking by default, a double tap still asks for the sprint.
     #[test]
     fn walking_by_default_a_double_tap_sprints() {
-        let mut keyboard = land_battle();
+        let mut keyboard = battle();
         keyboard.set_walk(0.5, true);
         press(&mut keyboard, KeyCode::KeyW, true);
         assert_eq!(keyboard.state().circle_y, 0.5);
@@ -679,7 +683,7 @@ mod tests {
     /// they always did, double tap or not.
     #[test]
     fn off_the_sprint_setting_the_keys_lean_at_once() {
-        let mut keyboard = land_battle();
+        let mut keyboard = battle();
         keyboard.set_sprint_on_double_tap(false);
         press(&mut keyboard, KeyCode::KeyW, true);
         assert_eq!(keyboard.state().circle_y, 1.0);
@@ -691,7 +695,7 @@ mod tests {
     /// a Screen's movement is never shortened nor eased.
     #[test]
     fn a_screens_movement_never_warms_up() {
-        let mut keyboard = land_battle();
+        let mut keyboard = battle();
         keyboard.set_context(Context::Screens);
         press(&mut keyboard, KeyCode::KeyW, true);
         assert_eq!(keyboard.state().circle_y, 1.0);
@@ -701,7 +705,7 @@ mod tests {
     /// window the next press warms up again.
     #[test]
     fn letting_go_ends_the_sprint() {
-        let mut keyboard = land_battle();
+        let mut keyboard = battle();
         press(&mut keyboard, KeyCode::KeyW, true);
         keyboard.state();
         press(&mut keyboard, KeyCode::KeyW, false);

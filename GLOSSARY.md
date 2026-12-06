@@ -159,7 +159,7 @@ A held keyboard Action Binding that leans the Circle Pad only part way while the
 _Avoid_: Sneak, slow mode, sprint toggle
 
 **Sprint on Double Tap**:
-A PC Preference, on by default, under which a movement direction tapped twice within 15 frames (a quarter second at 60 FPS) in a Land Battle leans the Circle Pad all the way from rest, so Pit dashes and then sprints while it stays held; one press eases into a run first.
+A PC Preference, on by default, under which a movement direction tapped twice within 15 frames (a quarter second at 60 FPS) leans the Circle Pad all the way from rest in a Land Battle or an Air Battle; one press instead eases into a full lean over five frames. On the ground the full lean dashes and then sprints while it stays held; in the air there is no dash, so it is the full lean at once.
 _Avoid_: Minecraft sprint, run key
 
 **Wheel Notch**:

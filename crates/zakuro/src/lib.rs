@@ -3607,7 +3607,6 @@ impl App {
         if let Some(aim_mouse) = &mut game.system.aim_mouse {
             aim_mouse.widen = top_width / 400.0;
             self.keyboard.set_context(context);
-            self.keyboard.set_ground(aim_mouse.local_ground);
             let started = self.keyboard.step_notches();
             do_actions(aim_mouse, game.system.frames, started);
             let movement = &self.settings.pc.movement;
