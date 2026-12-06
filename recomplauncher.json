@@ -180,7 +180,7 @@
     },
     {
       "id": "sprint_on_double_tap", "label": "Sprint on double tap", "group": "Controls",
-      "help": "In a battle, double-tapping a movement direction leans all the way from rest: on the ground Pit dashes and sprints while it stays held, in the air it is the full lean at once. One press eases into a full lean first.",
+      "help": "In a battle, double-tapping a movement direction leans all the way from rest: on the ground Pit dashes and sprints while it stays held, in an Air Battle it is the full lean at once and asks the game to dodge. One press eases into a full lean first.",
       "defaults": {"pc.movement/sprint_on_double_tap": "true"},
       "choices": [
         {"label": "Off", "set": {"pc.movement/sprint_on_double_tap": "false"}},

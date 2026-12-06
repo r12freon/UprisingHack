@@ -205,8 +205,8 @@ pub struct Movement {
     pub walk_by_default: bool,
     /// a movement direction tapped twice leans the Circle Pad all the way
     /// from rest in a battle: on the ground Pit dashes and sprints while
-    /// held, in the air it is the full lean at once; one press eases the
-    /// keys to the full lean instead.
+    /// held, in an Air Battle it is the full lean at once and a dodge
+    /// request; one press eases the keys to the full lean instead.
     pub sprint_on_double_tap: bool,
 }
 

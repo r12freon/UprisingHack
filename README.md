@@ -18,7 +18,7 @@ A PC port of Kid Icarus: Uprising with mouse aim and a single-screen layout. Wor
 - Mouse aim: an absolute reticle in air battles and mouse-look on the ground.
 - Stick and gyro aim built in: the right stick aims, and so can a DualShock 4, DualSense, Switch Pro or Joy-Con gyro ([see below](#stick-and-gyro-aim)).
 - Rebindable keyboard, mouse and controller input.
-- Sprint on double tap: tap a movement direction twice to lean the Circle Pad all the way from rest. On the ground Pit dashes and sprints; in the air it is the full lean at once. One press eases into a full lean first; switch it off under the keyboard's Movement settings.
+- Sprint on double tap: tap a movement direction twice to lean the Circle Pad all the way from rest. On the ground Pit dashes and sprints; in an Air Battle it is the full lean at once and asks the game to dodge. One press eases into a full lean first; switch it off under the keyboard's Movement settings.
 - Menus work with the mouse, using the game's own cursor and confirm logic.
 - **Esc** (or **F12**) opens the UprisingHack menu over the game. In battle, **Enter** opens the game's pause menu, and **Backspace** goes back in its menus.
 

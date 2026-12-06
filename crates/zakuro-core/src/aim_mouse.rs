@@ -68,7 +68,7 @@ pub const RIGHT_EYE: zakuro_gpu::UnseenTarget = zakuro_gpu::UnseenTarget { addre
 /// places are in the top pass TOP_UI_AFTER_HUD is in, and the dialogs'
 /// in one function, their bottom sites in another, and the paused input's
 /// in one.
-pub const PLACES: [u32; 160] = [
+pub const PLACES: [u32; 161] = [
     DRAW_MESSAGE_LINE, DRAW_MESSAGE_LINE_TOP,
     SOLO_CAMERA, SOLO_CAMERA_RET1, SOLO_CAMERA_RET2, APPLY_CONTROLS, INPUT_FRAME, MOVE_CHOICE_PICK,
     0x0025EF84,
@@ -78,6 +78,7 @@ pub const PLACES: [u32; 160] = [
     AFTER_AIM_DELTA,
     BEFORE_CAMERA_TURN,
     PITCH_LIMITS,
+    AIR_DODGE_REQUEST,
     CAMERA_DISTANCE,
     CAMERA_ZOOM_RATIO,
     SPRITE_FLUSH,
@@ -1152,6 +1153,13 @@ const BEFORE_CAMERA_TURN: u32 = 0x006D2ED4;
 /// at them, the rest of the way the reticle went.
 const PITCH_LIMITS: u32 = 0x0074651C;
 
+/// in the air flight update (0x004E31B8), the test right after it reads
+/// the dodge request it keeps at +0x28 (0x004E36AC, `ldrb r0, [r5, #0x28]`):
+/// r0 is the request, 0 for none and 1 or 2 for the two parameter blocks
+/// the game dodges with. setting it here dodges, as a quick reversal of the
+/// Circle Pad does.
+const AIR_DODGE_REQUEST: u32 = 0x004E36B0;
+
 /// how much further the camera may look up and down while the mouse aims
 /// on the ground: the reticle stays in the middle there, so the camera
 /// takes the reach the reticle's box gave it, its 50 of 120 pixels above
@@ -1702,6 +1710,12 @@ pub struct AimMouse {
     pub captured: bool,
     /// Local ownership before the game's camera-disable override.
     local_aim: Option<u32>,
+    /// whether the local aim controller is the ground one, the last
+    /// AIM_VTABLES entry: a Land Battle rather than an Air Battle.
+    pub local_ground: bool,
+    /// the frame a double tap asked the air flight update to dodge, until
+    /// that update reads it.
+    air_dodge: Option<u64>,
     /// how big the top screen's HUD and reticle are drawn, 1 as the game
     /// draws them.
     pub hud_scale: f32,
@@ -1893,6 +1907,8 @@ impl Default for AimMouse {
             sensitivity: [1.0; 2],
             captured: false,
             local_aim: None,
+            local_ground: false,
+            air_dodge: None,
             hud_scale: 1.0,
             narration_on_top: false,
             portrait_scale: 0.0,
@@ -2458,6 +2474,13 @@ impl AimMouse {
         self.aim_seen.is_some_and(|seen| frame <= seen + 3) && !self.pause_menu_shown(frame) && !self.quit_shown(frame)
     }
 
+    /// asks the next Air Battle flight update to dodge, the way a quick
+    /// reversal of the Circle Pad would: the game's dodge request for one
+    /// update.
+    pub fn request_air_dodge(&mut self, frame: u64) {
+        self.air_dodge = Some(frame);
+    }
+
     /// whether the controls video before Chapter 1 is playing, with its
     /// Quit, which Start or a touch of it ends; frame as for in_battle.
     /// Nothing in it is played, so it is no battle: the mouse is let go to
@@ -2700,12 +2723,14 @@ pub(crate) fn apply(system: &mut System, pc: u32) {
             let player = vtable == AIM_VTABLES[1] || vtable == AIM_VTABLES[2];
             if let Some(mouse) = &mut system.aim_mouse {
                 mouse.local_aim = local.then_some(aim);
+                mouse.local_ground = local && vtable == AIM_VTABLES[2];
                 if player {
                     mouse.aim_seen = Some(system.frames);
                 }
             }
         }
         PITCH_LIMITS => widen_pitch(system),
+        AIR_DODGE_REQUEST => take_air_dodge(system),
         CAMERA_DISTANCE => pull_back_land_camera(system),
         CAMERA_ZOOM_RATIO => keep_zoom_unscaled(system),
         AFTER_AIM_DELTA => add_delta(system),
@@ -3004,6 +3029,19 @@ fn mouse_on_ground(system: &mut System, aim: u32) -> bool {
     let mut ground = [0u8];
     system.memory.read_bytes(aim + 0x81, &mut ground);
     ground[0] != 0
+}
+
+/// puts the double tap's air dodge request where the flight update tests
+/// it, for the one update after the tap; a stale request is dropped.
+fn take_air_dodge(system: &mut System) {
+    let frame = system.frames;
+    if let Some(mouse) = &mut system.aim_mouse {
+        if let Some(at) = mouse.air_dodge.take() {
+            if frame <= at + 2 {
+                system.cpu.regs[0] = 1;
+            }
+        }
+    }
 }
 
 /// on the ground, shrinks the box to its middle point, so that any movement
@@ -6419,6 +6457,27 @@ mod tests {
         assert!(!aim_mouse.in_battle(14));
         aim_mouse.transform.mark_drawn(10, 0);
         assert!(!aim_mouse.in_battle(11));
+    }
+
+    /// a double tap's request is put to the flight update for the one
+    /// update after it; taking it clears it, and a stale one is dropped.
+    #[test]
+    fn the_air_dodge_request_is_taken_by_the_flight_update_once() {
+        let mut system = armory_test_system();
+        system.aim_mouse = Some(AimMouse::default());
+        system.frames = 10;
+        system.aim_mouse.as_mut().unwrap().request_air_dodge(10);
+        system.cpu.regs[0] = 0;
+        apply(&mut system, AIR_DODGE_REQUEST);
+        assert_eq!(system.cpu.regs[0], 1);
+        system.cpu.regs[0] = 0;
+        apply(&mut system, AIR_DODGE_REQUEST);
+        assert_eq!(system.cpu.regs[0], 0, "one update only");
+        system.frames = 20;
+        system.aim_mouse.as_mut().unwrap().request_air_dodge(10);
+        system.cpu.regs[0] = 0;
+        apply(&mut system, AIR_DODGE_REQUEST);
+        assert_eq!(system.cpu.regs[0], 0, "a stale request is dropped");
     }
 
     /// a player's aim controller updating says a battle too, where no top

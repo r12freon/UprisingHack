@@ -40,6 +40,8 @@ pub struct Keyboard {
     /// a double tap started the full lean, until the movement keys are let
     /// go.
     sprinting: bool,
+    /// a double tap asked for a dodge, until the frontend takes it.
+    dodge: bool,
     /// the frame each direction was last let go of, to spot a double tap.
     released: [Option<u32>; 4],
     /// the frame this keyboard is on, counted as the game asks for input.
@@ -123,8 +125,14 @@ impl Keyboard {
     /// drops a sprint and the taps that might start one.
     fn forget_sprints(&mut self) {
         self.sprinting = false;
+        self.dodge = false;
         self.moving_frames = 0;
         self.released = [None; 4];
+    }
+
+    /// takes the dodge a double tap asked for, if it asked for one.
+    pub fn take_dodge(&mut self) -> bool {
+        std::mem::take(&mut self.dodge)
     }
 
     /// lets go of everything, when the game stops seeing the keyboard.
@@ -224,6 +232,7 @@ impl Keyboard {
             }
             if tapped.is_some() && self.sprint_on_double_tap {
                 self.sprinting = true;
+                self.dodge = true;
             }
         }
         self.actions.press(bindings, source, self.context)
@@ -626,6 +635,8 @@ mod tests {
         assert_eq!(keyboard.state().circle_y, 1.0);
         // the sprint holds while the key stays down
         assert_eq!(keyboard.state().circle_y, 1.0);
+        assert!(keyboard.take_dodge());
+        assert!(!keyboard.take_dodge(), "one dodge a tap");
     }
 
     /// a second press after the tap window is no double tap: it warms up
@@ -641,6 +652,7 @@ mod tests {
         }
         press(&mut keyboard, KeyCode::KeyW, true);
         assert_eq!(keyboard.state().circle_y, WARMUP_LEAN);
+        assert!(!keyboard.take_dodge());
     }
 
     /// the tap is the direction's, not the key's: tapping another key of
@@ -653,6 +665,7 @@ mod tests {
         press(&mut keyboard, KeyCode::KeyW, false);
         press(&mut keyboard, KeyCode::KeyA, true);
         assert_eq!(keyboard.state().circle_x, -WARMUP_LEAN);
+        assert!(!keyboard.take_dodge());
     }
 
     /// Walk held asks for a walk, and a double tap does not overrule it.
@@ -690,6 +703,7 @@ mod tests {
         press(&mut keyboard, KeyCode::KeyW, false);
         press(&mut keyboard, KeyCode::KeyW, true);
         assert_eq!(keyboard.state().circle_y, 1.0);
+        assert!(!keyboard.take_dodge());
     }
 
     /// a Screen's movement is never shortened nor eased.

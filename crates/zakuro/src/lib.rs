@@ -3607,6 +3607,9 @@ impl App {
         if let Some(aim_mouse) = &mut game.system.aim_mouse {
             aim_mouse.widen = top_width / 400.0;
             self.keyboard.set_context(context);
+            if self.keyboard.take_dodge() && !aim_mouse.local_ground {
+                aim_mouse.request_air_dodge(game.system.frames);
+            }
             let started = self.keyboard.step_notches();
             do_actions(aim_mouse, game.system.frames, started);
             let movement = &self.settings.pc.movement;

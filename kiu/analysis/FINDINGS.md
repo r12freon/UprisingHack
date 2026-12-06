@@ -185,15 +185,28 @@ axis for five frames, then the full lean, which measured as a run and
 not a dash held on a Land Battle state; a second press within 15 frames
 leans all the way from rest, the dash and sprint. The same warm-up and
 double tap run in Air Battles from 5 December; the air has no dash, so
-there the full lean is only the lean at once.
+there the full lean is only the lean at once. In an Air Battle a double
+tap also asks the flight update (0x004E31B8) to dodge: the update loads
+its request from +0x28 at 0x004E36AC and tests it at 0x004E36B0, where
+the port puts 1 in r0 for the one update after the tap
+(`AIR_DODGE_REQUEST`). 1 and 2 pick the parameter blocks at +0x88 and
++0xA4; the trial sends 1, and the direction is the Circle Pad's, which
+the double tap has just leaned all the way. The request goes in past
+the detector at 0x004E3AE4, so its fire-held, cooldown (`[r5+0x80]`)
+and 120° reversal checks don't run. The hook interprets the whole
+flight update, as stops only run in interpreted code.
 
 ## Still to find
 
 - the lens virtual that fills the projection (camera+4, vtable+8)
 - where the game camera's aspect (+0x40) is set
-- whether the warm-up's first five frames change how the game's air
-  dodge reads a quick reversal (Dash and Dodge, branch
+- what the air dodge's requests 1 and 2 change besides the parameter
+  block they pick, and whether the forced request should keep the
+  detector's fire and `[r5+0x80]` checks (Dash and Dodge, branch
   `claude/project-thread-ntay3r`)
+- whether interpreting the air flight update for `AIR_DODGE_REQUEST`
+  costs too much there, and whether a recompiled stop at 0x004E36B0 is
+  worth it instead
 - touch → reticle / camera handler
 - HUD 2D projection
 

@@ -159,8 +159,12 @@ A held keyboard Action Binding that leans the Circle Pad only part way while the
 _Avoid_: Sneak, slow mode, sprint toggle
 
 **Sprint on Double Tap**:
-A PC Preference, on by default, under which a movement direction tapped twice within 15 frames (a quarter second at 60 FPS) leans the Circle Pad all the way from rest in a Land Battle or an Air Battle; one press instead eases into a full lean over five frames. On the ground the full lean dashes and then sprints while it stays held; in the air there is no dash, so it is the full lean at once.
+A PC Preference, on by default, under which a movement direction tapped twice within 15 frames (a quarter second at 60 FPS) leans the Circle Pad all the way from rest in a Land Battle or an Air Battle; one press instead eases into a full lean over five frames. On the ground the full lean dashes and then sprints while it stays held; in an Air Battle there is no dash, so it is the full lean at once and a dodge request for one update.
 _Avoid_: Minecraft sprint, run key
+
+**Dodge**:
+Pit's dash the way the movement input points: a flick of the Circle Pad in a Land Battle, a quick reversal of it in an Air Battle. Timed against an attack, the dash dodges it. The port's Air Battle double tap asks the game's flight update for one.
+_Avoid_: Dash button, Roll, Flick
 
 **Wheel Notch**:
 One step of the mouse wheel up or down, which an Action Binding takes as one tap of its action. Notches bind only in battle; in a Screen the wheel scrolls Lists.
